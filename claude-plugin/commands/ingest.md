@@ -113,7 +113,13 @@ Follow the inbox processing protocol from `references/ingestion.md`:
    - Extract to markdown with the PDF file ingestion flow in `references/ingestion.md`
    - Type: papers by default, unless overridden or clearly a legal/regulatory article
 
-4. All other URLs:
+4. Detect raw Markdown URLs (`.md` extension or `text/markdown` content type):
+   - Fetch the file directly with `curl --silent --show-error --location --fail` — do NOT use WebFetch (it summarizes/rewrites the body)
+   - Preserve the fetched markdown verbatim as the source body; do not re-extract, summarize, or reformat it
+   - Still derive `title`, `tags`, and `summary` frontmatter from the content as usual (LLM allowed for frontmatter only, never the body)
+   - Type: articles by default, unless overridden or URL pattern indicates otherwise
+
+5. All other URLs:
    - Use WebFetch to extract article content
    - Auto-detect type from URL patterns (arxiv → papers, etc.)
 

@@ -242,7 +242,30 @@ After collection ingestion, compile selectively:
    Type: papers by default unless the content is clearly legal/regulatory
    correspondence better treated as articles.
 
-3. **GitHub repo URLs**: Use WebFetch with prompt:
+3. **Detect raw Markdown URLs**: If the URL ends in `.md` (after stripping any
+   query string and fragment) or the server returns `Content-Type: text/markdown`,
+   the upstream is already a Markdown source. Skip WebFetch — WebFetch passes the
+   body through a summarizer prompt and would rewrite the content. Instead:
+
+   1. Fetch directly with `curl --silent --show-error --location --fail <url>` to
+      a temporary file. If the fetch fails (HTTP error, network, or empty body),
+      report the failure and stop; do not silently fall back to WebFetch.
+   2. Use the fetched bytes verbatim as the raw source body. Do not strip,
+      reflow, transcode, or summarize. Preserve trailing newline conventions.
+   3. Generate the standard raw-source frontmatter (`title`, `source`, `type`,
+      `ingested`, `tags`, `summary`) as usual. The LLM may derive these fields
+      from the fetched markdown; it must not modify the body itself.
+   4. Type: `articles` by default, unless overridden (`--type`) or the URL
+      pattern clearly indicates another category (e.g. arxiv mirrors → papers,
+      a GitHub `README.md` raw URL → repos).
+   5. Title fallback: if no `# H1` is present near the top of the document, use
+      the filename (final URL segment with `.md` stripped, hyphens → spaces,
+      title-cased) as the title.
+   6. The file lands in `raw/<type>/` like any other source. The "skip the
+      summarizer" rule applies only to the body content; index updates, log
+      append, and post-ingest checks proceed normally.
+
+4. **GitHub repo URLs**: Use WebFetch with prompt:
 
    > "Extract from this GitHub repository: name, description, key technologies, main purpose, README content. Format as markdown."
 
